@@ -193,8 +193,8 @@
         <div class="flex items-center gap-4 md:gap-6">
 
           <div id="guest-menu" class="hidden">
-            <button onclick="loginWithGoogle()" class="flex items-center gap-2 bg-white text-dark-950 px-4 py-2 rounded-full font-bold text-xs hover:bg-zinc-200 transition-all shadow-lg hover:scale-105">
-              <i class="fab fa-google"></i> Ingresar
+            <button onclick="openAuthModal('login')" class="flex items-center gap-2 bg-white text-dark-950 px-4 py-2 rounded-full font-bold text-xs hover:bg-zinc-200 transition-all shadow-lg hover:scale-105">
+              <i class="fas fa-user"></i> Ingresar
             </button>
           </div>
 
@@ -234,8 +234,8 @@
           <i class="fas fa-box-open"></i> Mis Pedidos
         </a>
 
-        <button id="mobile-guest-btn" onclick="loginWithGoogle()" class="w-full mt-4 flex items-center justify-center gap-2 bg-white text-dark-950 px-4 py-3 rounded-xl font-bold text-sm hover:bg-zinc-200 transition-all">
-          <i class="fab fa-google"></i> Iniciar Sesión
+        <button id="mobile-guest-btn" onclick="openAuthModal('login')" class="w-full mt-4 flex items-center justify-center gap-2 bg-white text-dark-950 px-4 py-3 rounded-xl font-bold text-sm hover:bg-zinc-200 transition-all">
+          <i class="fas fa-user"></i> Iniciar Sesión
         </button>
 
         <button id="mobile-logout-btn" onclick="logout()" class="hidden w-full mt-4 flex items-center justify-center gap-2 bg-red-500/10 border border-red-500/50 text-red-500 px-4 py-3 rounded-xl font-bold text-sm hover:bg-red-500 hover:text-white transition-all">
@@ -866,66 +866,222 @@ const getIconForProduct = (category) => {
         });
     };
 
+    // ===== AUTENTICACIÓN CON CORREO Y CONTRASEÑA (Firebase) =====
+    window.openAuthModal = (mode = 'login') => {
+      if (currentUser) {
+        const pc = document.getElementById('products-container');
+        if (pc) pc.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+      const prev = document.getElementById('auth-modal');
+      if (prev) prev.remove();
+
+      const inputClass = 'w-full mt-1 px-4 py-3 bg-dark-950 border border-zinc-700 rounded-xl text-white text-sm focus:border-brand focus:outline-none';
+      const modal = document.createElement('div');
+      modal.id = 'auth-modal';
+      modal.className = 'fixed inset-0 z-[120] flex items-center justify-center p-4';
+      modal.innerHTML = `
+        <div class="absolute inset-0 bg-black/90 backdrop-blur-sm" onclick="closeAuthModal()"></div>
+        <div class="relative bg-dark-900 border border-zinc-700 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden animate-fade-in max-h-[95vh] overflow-y-auto">
+          <button onclick="closeAuthModal()" class="absolute top-4 right-4 text-zinc-500 hover:text-white text-xl z-10"><i class="fas fa-times"></i></button>
+
+          <div class="p-6 text-center border-b border-white/5">
+            <div class="w-14 h-14 bg-brand rounded-2xl flex items-center justify-center mx-auto mb-3 text-white text-2xl shadow-lg shadow-brand/30">
+              <i class="fas fa-bolt"></i>
+            </div>
+            <h3 class="text-2xl font-black text-white">Bienvenido a FullStreamRec</h3>
+            <p class="text-zinc-400 text-sm mt-1">Inicia sesión o crea tu cuenta</p>
+          </div>
+
+          <div class="flex p-1 m-4 mb-0 bg-dark-950 rounded-xl border border-zinc-800">
+            <button id="tab-login" onclick="switchAuthTab('login')" class="flex-1 py-2 rounded-lg text-sm font-bold transition-all">Iniciar sesión</button>
+            <button id="tab-register" onclick="switchAuthTab('register')" class="flex-1 py-2 rounded-lg text-sm font-bold transition-all">Crear cuenta</button>
+          </div>
+
+          <div id="auth-error" class="hidden mx-4 mt-3 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs"></div>
+
+          <form id="auth-login" class="p-6 space-y-3" onsubmit="event.preventDefault(); loginWithEmail();">
+            <div>
+              <label class="text-xs text-zinc-400 font-semibold">Correo electrónico</label>
+              <input id="login-email" type="email" autocomplete="email" required placeholder="tucorreo@gmail.com" class="${inputClass}">
+            </div>
+            <div>
+              <label class="text-xs text-zinc-400 font-semibold">Contraseña</label>
+              <input id="login-pass" type="password" autocomplete="current-password" required placeholder="••••••••" class="${inputClass}">
+            </div>
+            <div class="text-right">
+              <button type="button" onclick="resetPasswordEmail()" class="text-xs text-brand hover:underline">¿Olvidaste tu contraseña?</button>
+            </div>
+            <button id="login-btn" type="submit" class="w-full py-3 bg-brand hover:bg-brand-light text-white font-bold rounded-xl transition-all shadow-lg shadow-brand/30">Iniciar sesión</button>
+          </form>
+
+          <form id="auth-register" class="hidden p-6 space-y-3" onsubmit="event.preventDefault(); registerWithEmail();">
+            <div>
+              <label class="text-xs text-zinc-400 font-semibold">Nombre</label>
+              <input id="reg-name" type="text" autocomplete="name" required placeholder="Tu nombre" class="${inputClass}">
+            </div>
+            <div>
+              <label class="text-xs text-zinc-400 font-semibold">Correo electrónico</label>
+              <input id="reg-email" type="email" autocomplete="email" required placeholder="tucorreo@gmail.com" class="${inputClass}">
+            </div>
+            <div>
+              <label class="text-xs text-zinc-400 font-semibold">Contraseña</label>
+              <input id="reg-pass" type="password" autocomplete="new-password" required placeholder="Mínimo 6 caracteres" class="${inputClass}">
+            </div>
+            <div>
+              <label class="text-xs text-zinc-400 font-semibold">Repetir contraseña</label>
+              <input id="reg-pass2" type="password" autocomplete="new-password" required placeholder="••••••••" class="${inputClass}">
+            </div>
+            <button id="register-btn" type="submit" class="w-full py-3 bg-brand hover:bg-brand-light text-white font-bold rounded-xl transition-all shadow-lg shadow-brand/30">Crear cuenta</button>
+          </form>
+
+          <div class="px-6 pb-6">
+            <div class="flex items-center gap-3 my-2">
+              <div class="flex-1 h-px bg-zinc-800"></div>
+              <span class="text-xs text-zinc-500">o</span>
+              <div class="flex-1 h-px bg-zinc-800"></div>
+            </div>
+            <button onclick="loginWithGoogle()" class="w-full py-3 bg-white hover:bg-zinc-200 text-dark-950 font-bold rounded-xl flex items-center justify-center gap-3 transition-all">
+              <img src="https://www.svgrepo.com/show/475656/google-color.svg" class="w-5 h-5" alt="Google">
+              <span>Continuar con Google</span>
+            </button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      switchAuthTab(mode);
+    };
+
+    window.switchAuthTab = (mode) => {
+      const login = document.getElementById('auth-login');
+      const reg = document.getElementById('auth-register');
+      const tL = document.getElementById('tab-login');
+      const tR = document.getElementById('tab-register');
+      if (!login || !reg) return;
+      _authClearErr();
+      const base = 'flex-1 py-2 rounded-lg text-sm font-bold transition-all ';
+      const active = 'bg-brand text-white';
+      const idle = 'text-zinc-400 hover:text-white';
+      if (mode === 'register') {
+        reg.classList.remove('hidden');
+        login.classList.add('hidden');
+        tR.className = base + active;
+        tL.className = base + idle;
+      } else {
+        login.classList.remove('hidden');
+        reg.classList.add('hidden');
+        tL.className = base + active;
+        tR.className = base + idle;
+      }
+    };
+
+    window.closeAuthModal = () => {
+      const m = document.getElementById('auth-modal');
+      if (m) m.remove();
+    };
+
+    function _authErr(msg) {
+      const box = document.getElementById('auth-error');
+      if (box) {
+        box.className = 'mx-4 mt-3 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs';
+        box.textContent = msg;
+      }
+    }
+    function _authOk(msg) {
+      const box = document.getElementById('auth-error');
+      if (box) {
+        box.className = 'mx-4 mt-3 px-3 py-2 rounded-lg bg-green-500/10 border border-green-500/30 text-green-400 text-xs';
+        box.textContent = msg;
+      }
+    }
+    function _authClearErr() {
+      const box = document.getElementById('auth-error');
+      if (box) { box.textContent = ''; box.classList.add('hidden'); }
+    }
+    function _mapAuthError(code) {
+      const m = {
+        'auth/email-already-in-use': 'Este correo ya está registrado. Inicia sesión.',
+        'auth/invalid-email': 'El correo electrónico no es válido.',
+        'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
+        'auth/missing-password': 'Ingresa tu contraseña.',
+        'auth/wrong-password': 'Correo o contraseña incorrectos.',
+        'auth/invalid-credential': 'Correo o contraseña incorrectos.',
+        'auth/user-not-found': 'No existe una cuenta con este correo.',
+        'auth/too-many-requests': 'Demasiados intentos. Intenta más tarde.',
+        'auth/network-request-failed': 'Error de conexión. Revisa tu internet.'
+      };
+      return m[code] || 'Ocurrió un error. Intenta de nuevo.';
+    }
+
+    window.loginWithEmail = async () => {
+      _authClearErr();
+      const email = (document.getElementById('login-email').value || '').trim();
+      const pass = document.getElementById('login-pass').value || '';
+      const btn = document.getElementById('login-btn');
+      if (!email || !pass) { _authErr('Completa correo y contraseña.'); return; }
+      const original = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Ingresando...';
+      try {
+        await auth.signInWithEmailAndPassword(email, pass);
+        closeAuthModal();
+      } catch (e) {
+        _authErr(_mapAuthError(e.code));
+        btn.disabled = false;
+        btn.innerHTML = original;
+      }
+    };
+
+    window.registerWithEmail = async () => {
+      _authClearErr();
+      const name = (document.getElementById('reg-name').value || '').trim();
+      const email = (document.getElementById('reg-email').value || '').trim();
+      const pass = document.getElementById('reg-pass').value || '';
+      const pass2 = document.getElementById('reg-pass2').value || '';
+      const btn = document.getElementById('register-btn');
+      if (!name || !email) { _authErr('Completa tu nombre y correo.'); return; }
+      if (pass.length < 6) { _authErr('La contraseña debe tener al menos 6 caracteres.'); return; }
+      if (pass !== pass2) { _authErr('Las contraseñas no coinciden.'); return; }
+      const original = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creando cuenta...';
+      try {
+        const cred = await auth.createUserWithEmailAndPassword(email, pass);
+        if (cred.user) {
+          await cred.user.updateProfile({ displayName: name });
+          await db.collection('users').doc(cred.user.uid).set({
+            name: name,
+            email: email,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+        }
+        closeAuthModal();
+      } catch (e) {
+        _authErr(_mapAuthError(e.code));
+        btn.disabled = false;
+        btn.innerHTML = original;
+      }
+    };
+
+    window.resetPasswordEmail = async () => {
+      _authClearErr();
+      const email = (document.getElementById('login-email').value || '').trim();
+      if (!email) { _authErr('Escribe tu correo arriba para enviarte el enlace de recuperación.'); return; }
+      try {
+        await auth.sendPasswordResetEmail(email);
+        _authOk('Te enviamos un correo para restablecer tu contraseña.');
+      } catch (e) {
+        _authErr(_mapAuthError(e.code));
+      }
+    };
+
     window.showCatalogModal = () => {
   if (currentUser) {
     // Ya está logueado, desplazar al catálogo
     document.getElementById('products-container').scrollIntoView({ behavior: 'smooth' });
   } else {
-    // No está logueado, mostrar modal
-    const modal = document.createElement('div');
-    modal.id = 'catalog-modal';
-    modal.className = 'fixed inset-0 z-[100] flex items-center justify-center p-4';
-    modal.innerHTML = `
-      <div class="absolute inset-0 bg-black/90 backdrop-blur-sm" onclick="document.getElementById('catalog-modal').remove()"></div>
-      <div class="relative bg-dark-900 border border-zinc-700 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden animate-fade-in">
-        <div class="bg-brand/10 p-6 text-center border-b border-white/5">
-          <div class="w-16 h-16 bg-brand rounded-full flex items-center justify-center mx-auto mb-4 text-white text-2xl shadow-lg shadow-brand/30">
-            <i class="fas fa-lock"></i>
-          </div>
-          <h3 class="text-2xl font-black text-white">Visualiza el Catálogo</h3>
-          <p class="text-zinc-400 text-sm mt-2">Inicia sesión para explorar todos nuestros productos y precios</p>
-        </div>
-
-        <div class="p-6 space-y-4">
-          <div class="bg-dark-950 p-4 rounded-xl border border-zinc-800 flex items-start gap-3">
-            <i class="fas fa-check-circle text-brand text-lg mt-1 flex-shrink-0"></i>
-            <div>
-              <p class="text-white font-bold text-sm">Ofertas Exclusivas</p>
-              <p class="text-zinc-400 text-xs">Accede a descuentos especiales</p>
-            </div>
-          </div>
-
-          <div class="bg-dark-950 p-4 rounded-xl border border-zinc-800 flex items-start gap-3">
-            <i class="fas fa-check-circle text-brand text-lg mt-1 flex-shrink-0"></i>
-            <div>
-              <p class="text-white font-bold text-sm">Entrega Inmediata</p>
-              <p class="text-zinc-400 text-xs">Recibe tu acceso en segundos</p>
-            </div>
-          </div>
-
-          <div class="bg-dark-950 p-4 rounded-xl border border-zinc-800 flex items-start gap-3">
-            <i class="fas fa-check-circle text-brand text-lg mt-1 flex-shrink-0"></i>
-            <div>
-              <p class="text-white font-bold text-sm">Soporte 24/7</p>
-              <p class="text-zinc-400 text-xs">Estamos siempre disponibles</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="p-6 border-t border-white/5 space-y-3">
-          <button onclick="loginWithGoogle(); document.getElementById('catalog-modal').remove();" class="w-full py-3 bg-white hover:bg-zinc-200 text-dark-950 font-bold rounded-xl flex items-center justify-center gap-3 transition-all shadow-lg shadow-white/10">
-            <img src="https://www.svgrepo.com/show/475656/google-color.svg" class="w-5 h-5" alt="Google">
-            <span>Acceder con Google</span>
-          </button>
-
-          <button onclick="document.getElementById('catalog-modal').remove()" class="w-full py-3 bg-dark-800 hover:bg-dark-700 text-zinc-300 font-bold rounded-xl border border-zinc-700 transition-all">
-            Cancelar
-          </button>
-        </div>
-      </div>
-    `;
-
-    document.body.appendChild(modal);
+    // No está logueado, mostrar el modal de inicio de sesión
+    openAuthModal('login');
   }
 };
 
@@ -957,6 +1113,7 @@ const getIconForProduct = (category) => {
 
       if (user) {
         currentUser = user;
+        const _am = document.getElementById('auth-modal'); if (_am) _am.remove();
         const firstName = user.displayName ? user.displayName.split(' ')[0] : 'Amigo';
         const loggedActions = document.getElementById('hero-logged-actions');
         if (loggedActions) loggedActions.classList.remove('hidden');
@@ -968,7 +1125,7 @@ const getIconForProduct = (category) => {
         guestMenu.classList.add('hidden');
         userMenu.classList.remove('hidden');
         userMenu.classList.add('flex');
-        userPhoto.src = user.photoURL || 'logo.jpg';
+        userPhoto.src = user.photoURL || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%23374151'/%3E%3Ccircle cx='32' cy='25' r='12' fill='%239ca3af'/%3E%3Cpath d='M12 57c0-11 9-19 20-19s20 8 20 19z' fill='%239ca3af'/%3E%3C/svg%3E";
 
         if (mobileNavLinks) mobileNavLinks.classList.add('hidden');
         if (mobileGuestBtn) mobileGuestBtn.classList.add('hidden');
@@ -1586,9 +1743,51 @@ function launchCelebration() {
     });
 }
 
+// Toast no intrusivo para reemplazar los alert() nativos
+function showToast(message, type = 'info') {
+    let container = document.getElementById('toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'toast-container';
+        container.className = 'fixed top-6 left-1/2 -translate-x-1/2 z-[200] flex flex-col items-center gap-3 pointer-events-none';
+        document.body.appendChild(container);
+    }
+
+    const styles = {
+        info:    { icon: 'fa-circle-info',          accent: 'border-brand/40 text-brand' },
+        success: { icon: 'fa-circle-check',         accent: 'border-emerald-500/40 text-emerald-400' },
+        warning: { icon: 'fa-triangle-exclamation', accent: 'border-amber-500/40 text-amber-400' },
+        error:   { icon: 'fa-circle-xmark',         accent: 'border-red-500/40 text-red-400' }
+    };
+    const s = styles[type] || styles.info;
+
+    const toast = document.createElement('div');
+    toast.className = `pointer-events-auto flex items-center gap-3 max-w-sm px-5 py-3 rounded-2xl bg-dark-900/95 backdrop-blur-md border ${s.accent} shadow-2xl transition-all duration-300 opacity-0 -translate-y-3`;
+    toast.innerHTML = `
+        <i class="fas ${s.icon} text-lg flex-shrink-0"></i>
+        <span class="text-sm font-semibold text-white">${message}</span>
+    `;
+    container.appendChild(toast);
+
+    requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', '-translate-y-3');
+    });
+
+    setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-3');
+        setTimeout(() => toast.remove(), 300);
+    }, 3500);
+}
+
 // Modificar la función existente para mostrar el aviso
 function showOnlyPromotions() {
-    const productsInOffer = productsCache.filter(p => 
+    // Si no ha iniciado sesión, mostrar el modal de login en vez de un alert
+    if (!currentUser) {
+        openAuthModal('login');
+        return;
+    }
+
+    const productsInOffer = productsCache.filter(p =>
         p.plans && p.plans.some(plan => plan.oldPrice && plan.oldPrice.trim() !== "")
     );
 
@@ -1598,7 +1797,7 @@ function showOnlyPromotions() {
         renderCarouselCatalog(productsInOffer);
         document.getElementById('filter-active-notice').scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else {
-        alert("¡Por el momento no hay ofertas activas!");
+        showToast('Por el momento no hay ofertas activas', 'info');
     }
 }
 

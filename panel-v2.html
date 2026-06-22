@@ -82,8 +82,8 @@
 
         <button onclick="switchView('orders')" class="nav-btn w-full flex items-center gap-4 px-4 py-3.5 rounded-xl text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent transition-all" data-view="orders">
           <i class="fas fa-shopping-bag w-5 text-center"></i>
-          <span class="flex-1">Pedidos</span>
-          <span id="orders-badge" class="bg-brand text-white text-[10px] font-bold h-5 min-w-[1.25rem] px-1.5 flex items-center justify-center rounded-full shadow-glow animate-pulse">0</span>
+          <span>Pedidos</span>
+          <span id="orders-badge" class="ml-auto bg-brand text-white text-[10px] font-bold h-5 min-w-[1.25rem] px-1.5 flex items-center justify-center rounded-full shadow-glow animate-pulse">0</span>
         </button>
 
         <button onclick="switchView('notifications')" class="nav-btn w-full flex items-center gap-4 px-4 py-3.5 rounded-xl text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent transition-all" data-view="notifications">
@@ -487,9 +487,11 @@
         appId: "1:161679433276:web:2ecedce7e76a33ecfe6d39",
       };
 
-      const app = firebase.initializeApp(firebaseConfig);
-      const db = firebase.firestore();
-      const auth = firebase.auth();
+      // Instancia con nombre propio 'adminApp': la sesión del panel queda AISLADA
+      // de la del sitio público (index.html). Apunta a la MISMA base de datos.
+      const app = firebase.apps.find(a => a.name === 'adminApp') || firebase.initializeApp(firebaseConfig, 'adminApp');
+      const db = firebase.firestore(app);
+      const auth = firebase.auth(app);
       emailjs.init("5tNGraAK_s0gjLTmU");
 
       // ============ ESTADO GLOBAL ============
@@ -691,6 +693,17 @@
             state.products = state.products.filter(p => p.id !== id);
             applyFilters();
             showToast('Producto eliminado', 'success');
+          } catch (e) {
+            showToast('Error: ' + e.message, 'error');
+          }
+        });
+      };
+
+      const deleteOrder = (id) => {
+        showConfirm('¿Eliminar pedido?', 'Se borrará permanentemente este pedido. Esta acción no se puede deshacer.', async () => {
+          try {
+            await db.collection('orders').doc(id).delete();
+            showToast('Pedido eliminado', 'success');
           } catch (e) {
             showToast('Error: ' + e.message, 'error');
           }
@@ -968,8 +981,11 @@
                 <i class="fas fa-cog"></i> Gestionar
               </button>
             </div>
-            <div class="pt-3 border-t border-white/5">
+            <div class="pt-3 border-t border-white/5 flex items-center justify-between gap-2">
               <p class="text-xs text-zinc-600 font-mono">ID: #${doc.id.slice(0, 8)}</p>
+              <button onclick="deleteOrder('${doc.id}')" class="bg-dark-800 hover:bg-red-500/20 text-red-400 px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5">
+                <i class="fas fa-trash-alt"></i> Borrar
+              </button>
             </div>
           </div>
         `;
@@ -977,15 +993,19 @@
       };
 
       const loadOrdersRealTime = () => {
-        state.ordersUnsubscribe = db.collection('orders').orderBy('date', 'desc').limit(50).onSnapshot(snapshot => {
-          let pending = 0;
-          snapshot.forEach(doc => {
-            if (doc.data().status === 'Pendiente') pending++;
+        // Badge: contador REAL de pedidos pendientes (cuenta todos, sin el límite de 50)
+        state.pendingUnsubscribe = db.collection('orders')
+          .where('status', '==', 'Pendiente')
+          .onSnapshot(snap => {
+            const badge = document.getElementById('orders-badge');
+            if (!badge) return;
+            const n = snap.size;
+            badge.textContent = n;
+            badge.classList.toggle('hidden', n === 0);   // se oculta cuando no hay pendientes
           });
-          
-          const badge = document.getElementById('orders-badge');
-          badge.textContent = pending > 0 ? pending : '0';
 
+        // Grid de pedidos (los 50 más recientes, en tiempo real)
+        state.ordersUnsubscribe = db.collection('orders').orderBy('date', 'desc').limit(50).onSnapshot(snapshot => {
           const grid = document.getElementById('orders-grid');
           if (snapshot.empty) {
             grid.innerHTML = '<div class="col-span-full text-center text-zinc-500 py-12"><i class="fas fa-shopping-bag text-4xl mb-3 opacity-50"></i><p>Sin pedidos.</p></div>';

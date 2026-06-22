@@ -309,9 +309,10 @@
       measurementId: "G-X06BGV5ZRJ"
     };
     
-    // Inicializar Firebase
-    firebase.initializeApp(firebaseConfig);
-    const auth = firebase.auth();
+    // Inicializar Firebase con instancia de nombre propio: AISLA la sesión del
+    // panel de la del sitio público (index.html) para que no se mezclen.
+    const adminApp = firebase.apps.find(a => a.name === 'adminApp') || firebase.initializeApp(firebaseConfig, 'adminApp');
+    const auth = firebase.auth(adminApp);
     
     // Verificar si hay credenciales guardadas
     document.addEventListener('DOMContentLoaded', () => {
